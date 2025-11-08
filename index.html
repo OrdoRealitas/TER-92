@@ -1,0 +1,910 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Página Hacker - A Ordem (Glitch Extremo + Erro Caótico)</title>
+<style>
+:root{ --green:#00ff66; --red:#ff2b2b; --bg:#000; --accent:#ffb84d; --card-bg:#07110a; }
+html,body{height:100%; margin:0; font-family:'Courier New', monospace; background:var(--bg); color:var(--green);}
+@font-face { font-family: "Sigilos"; src: url("fonts/Sigilos.ttf") format("opentype"); font-weight: normal; font-style: normal; }
+.protocoloFonte { font-family: "Sigilos", monospace; font-size: 0.85rem; color: var(--green); }
+canvas#matrix{ position:fixed; inset:0; z-index:0; display:block; }
+#boot,#conteudo,#erroScreen{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; z-index:5; pointer-events:none;}
+#boot,#conteudo{pointer-events:auto;}
+#boot{flex-direction:column; background:transparent; color:var(--green); transition:opacity .9s ease;}
+#boot.fadeOut{opacity:0; pointer-events:none;}
+#bootBarContainer{width:280px;height:14px;border:1px solid var(--green);border-radius:8px;overflow:hidden;margin-top:12px;}
+#bootBar{height:100%;width:0%;background:var(--green);transition:width .3s linear;}
+#conteudo{flex-direction:column; text-align:center; z-index:3;}
+#terminalPergunta,#terminal{font-size:1.5rem;color:var(--green); text-shadow:0 0 8px var(--green); white-space:pre-wrap;}
+.cursor{ display:inline-block; width:10px; height:1.1em; background:var(--green); margin-left:6px; animation:blink 1s infinite; vertical-align:middle;}
+@keyframes blink{0%,50%{opacity:1}50.1%,100%{opacity:0}}
+.btn{ background: rgba(0,255,102,0.12); border:2px solid var(--green); color:var(--green); padding:12px 22px; margin:10px; border-radius:8px; cursor:pointer; font-size:1rem; text-shadow:0 0 5px var(--green); }
+.btn:hover{transform:scale(1.03); background: rgba(0,255,102,0.22); box-shadow:0 0 12px rgba(0,255,102,0.08); }
+#terminalContainer{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:16px; min-height:240px; max-width:1000px; padding:18px; box-sizing:border-box;}
+body::after{content:''; position:fixed; inset:0; pointer-events:none; z-index:2; background:repeating-linear-gradient( rgba(0,255,0,0.02) 0, rgba(0,255,0,0.02) 1px, transparent 1px, transparent 2px );}
+#erroScreen .errorBox{color:var(--red); text-shadow:0 0 12px rgba(255,0,0,.8); text-align:center;}
+.errorBox h1{margin:0 0 8px; font-size:2rem;}
+.errorBox p{margin:0 0 12px; font-size:1.1rem;}
+.overlay{position:fixed; inset:0; display:flex; align-items:center; justify-content:center; background:rgba(0,0,0,0.78); z-index:10;}
+.loginBox{width:340px; padding:18px; border-radius:10px; background:#051205; border:1px solid rgba(0,255,102,0.08); box-shadow:0 10px 40px rgba(0,0,0,0.6); color:var(--green);}
+.loginBox h2{margin:0 0 8px; font-size:1.05rem;}
+.loginBox .note{font-size:.78rem; color:#8fb98f; margin-bottom:8px;}
+.loginBox label{display:block; text-align:left; margin-top:8px; font-size:.9rem;}
+.loginBox input{width:100%; padding:10px; margin-top:6px; border-radius:6px; border:1px solid rgba(0,255,102,0.06); background:#001205; color:#d3ffd9; box-sizing:border-box;}
+.loginBox .actions{margin-top:12px; display:flex; gap:10px; justify-content:center;}
+.loginBtn{padding:10px 14px; border-radius:6px; background:rgba(0,255,102,0.12); border:1px solid rgba(0,255,102,0.12); color:var(--green); cursor:pointer;}
+.status{margin-top:10px; min-height:20px; font-size:.95rem; text-align:center;}
+@media (max-width:480px){.loginBox{width:92%;} #terminalPergunta,#terminal{font-size:1.05rem;} .btn{padding:10px 16px; font-size:.95rem;} }
+
+/* noise fade helper */
+.noise-fade { animation: noiseFadeOut 0.5s ease forwards; }
+@keyframes noiseFadeOut { to { opacity: 0; } }
+
+/* styles for individual letters during "desmontagem" */
+.error-letter {
+  position:relative;
+  display:inline-block;
+  will-change: transform, opacity, left, top;
+  transition: transform 0.6s ease, opacity 0.6s ease;
+  font-weight:700;
+  color:var(--red);
+  text-shadow:0 0 8px rgba(255,0,0,0.9);
+}
+
+/* Dossiê / Tela futura styles */
+.dossie {
+  width:min(880px,92%);
+  background:linear-gradient(180deg, rgba(5,18,5,0.6), rgba(2,6,2,0.6));
+  border:1px solid rgba(0,255,102,0.06);
+  padding:18px;
+  border-radius:10px;
+  box-shadow:0 8px 40px rgba(0,0,0,0.7);
+  display:flex;
+  gap:18px;
+  align-items:flex-start;
+  color:var(--green);
+}
+.dossie-left{flex:1; min-width:260px;}
+.dossie-right{flex:1.1; min-width:300px;}
+.tag{display:inline-block;padding:6px 10px;border-radius:6px;border:1px solid rgba(0,255,102,0.08);font-size:0.9rem;margin-bottom:8px;}
+.heading{font-size:1.15rem;margin:0 0 8px;}
+.sub{font-size:0.92rem;opacity:0.9;margin-bottom:10px;}
+.card{background:var(--card-bg); border-radius:8px; padding:12px; margin-bottom:10px; border:1px solid rgba(0,255,102,0.04); font-size:0.95rem;}
+.action-row{display:flex; gap:12px; justify-content:center; margin-top:12px;}
+.pulse {
+  animation: pulseGlow 700ms ease-out 1;
+}
+@keyframes pulseGlow {
+  from { box-shadow: 0 0 0 0 rgba(255,184,77,0.0); }
+  50% { box-shadow: 0 0 30px 8px rgba(255,184,77,0.08); transform: translateY(-3px); }
+  to { box-shadow: 0 0 0 0 rgba(255,184,77,0.0); transform: translateY(0); }
+}
+
+/* small glitch on headline */
+.glitch {
+  position:relative;
+  display:inline-block;
+}
+.glitch::before, .glitch::after {
+  content: attr(data-text);
+  position:absolute;
+  left:0; top:0;
+  opacity:0.85;
+  pointer-events:none;
+}
+.glitch::before { transform: translate(-2px, -1px); color: rgba(255,0,0,0.8); mix-blend-mode: screen; clip-path: inset(0 0 50% 0); }
+.glitch::after  { transform: translate(2px, 1px); color: rgba(0,255,0,0.6); mix-blend-mode: screen; clip-path: inset(50% 0 0 0); }
+
+.confirm { color:#bfffbf; font-weight:700; }
+
+/* styles for the final question overlay */
+#telaPerguntaFinal { font-family: 'Courier New', monospace; }
+.tela-final-btn {
+  background: transparent;
+  border-radius: 8px;
+  padding: 10px 18px;
+  border: 2px solid;
+  cursor: pointer;
+  font-size: 1rem;
+  text-shadow: 0 0 6px rgba(0,255,0,0.08);
+}
+.tela-final-btn.apoio { border-color: var(--green); color: var(--green); }
+.tela-final-btn.nao { border-color: var(--red); color: var(--red); }
+.tela-final-btn:hover { transform: translateY(-3px); }
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+
+<audio id="ambient" loop><source src="audio/ambient.mp3" type="audio/mpeg"></audio>
+<audio id="beep"><source src="audio/beep.mp3" type="audio/mpeg"></audio>
+<audio id="alertSound"><source src="audio/alert.mp3" type="audio/mpeg"></audio>
+<audio id="sinais" loop><source src="audio/sinais.mp3" type="audio/mpeg"></audio>
+<!-- opcional: static noise audio (coloque audio/static.mp3 se quiser usar) -->
+<audio id="staticNoise"><source src="audio/static.mp3" type="audio/mpeg"></audio>
+
+<div id="loginOverlay" class="overlay" aria-hidden="false">
+  <div class="loginBox" role="dialog" aria-labelledby="loginTitle" aria-modal="true">
+    <h2 id="loginTitle">Acesso ao sistema</h2>
+    <div class="note protocoloFonte">Terminal Corpo Seco</div>
+    <label for="loginUser">Usuário</label>
+    <input id="loginUser" type="text" value="Agente Kulkan" autocomplete="off" />
+    <label for="loginPw">Senha</label>
+    <input id="loginPw" type="password" autocomplete="off" placeholder="Digite a senha" />
+    <div class="actions">
+      <button id="loginBtn" class="loginBtn">Entrar</button>
+      <!-- botão "Sair" removido conforme solicitado -->
+    </div>
+    <div id="loginStatus" class="status" aria-live="polite"></div>
+  </div>
+</div>
+
+<div id="boot" style="display:flex;">
+  <p id="bootText"></p>
+  <div id="bootBarContainer"><div id="bootBar"></div></div>
+  <span class="cursor"></span>
+</div>
+
+<div id="conteudo" style="display:none;">
+  <div id="terminalContainer">
+    <div id="terminalPergunta"></div>
+    <h1 id="mensagemChance" style="display:none;">Você só tem uma chance</h1>
+    <div id="botoes" style="display:none; display:flex; gap:12px; flex-wrap:wrap; justify-content:center;">
+      <button class="btn" onclick="mostrarPagina('1')">Sim</button>
+      <button class="btn" onclick="mostrarPagina('2')">Não</button>
+    </div>
+  </div>
+</div>
+
+<div id="erroScreen" style="display:none;">
+  <div class="errorBox">
+    <h1>ERRO FATAL: FALHA LOCAL.</h1>
+    <p>Sistema recarregando...</p>
+  </div>
+</div>
+
+<script>
+// ================= Matrix =================
+const canvas=document.getElementById('matrix');
+const ctx=canvas.getContext('2d');
+let fontSize=14,cols=0,drops=[],isErrorScreen=false;
+function resizeCanvas(){canvas.width=window.innerWidth; canvas.height=window.innerHeight; cols=Math.floor(canvas.width/fontSize); drops=Array(cols).fill(1);}
+resizeCanvas(); window.addEventListener('resize',resizeCanvas);
+const chars='01';
+function draw(){
+  ctx.fillStyle='rgba(0,0,0,0.05)'; ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.fillStyle = isErrorScreen ? (Math.random()>0.5?'rgba(255,0,0,0.5)':'rgba(0,255,0,0.5)') : 'rgba(0,255,102,0.28)';
+  ctx.font=fontSize+'px monospace';
+  for(let i=0;i<drops.length;i++){
+    const ch=chars.charAt(Math.floor(Math.random()*chars.length));
+    ctx.fillText(ch,i*fontSize,drops[i]*fontSize);
+    if(drops[i]*fontSize>canvas.height && Math.random()>0.975) drops[i]=0;
+    drops[i]+=0.65;
+  }
+  requestAnimationFrame(draw);
+}
+draw();
+
+// ================= Audio =================
+const ambient=document.getElementById('ambient'),beep=document.getElementById('beep'),alertSound=document.getElementById('alertSound'),sinais=document.getElementById('sinais'),staticNoise=document.getElementById('staticNoise');
+function startAmbient(){try{ambient.volume=0.05; ambient.play().catch(()=>{});}catch(e){}}
+function playBeep(){try{beep.currentTime=0;beep.volume=0.8;beep.play().catch(()=>{});}catch(e){}}
+function playAlert(){try{if(!ambient.paused) ambient.pause(); alertSound.currentTime=0; alertSound.volume=0.4; alertSound.play().catch(()=>{});}catch(e){}}
+document.addEventListener('click',e=>{if(e.target.matches('.btn')) playBeep();});
+
+// ================= Login =================
+const overlay=document.getElementById('loginOverlay'),loginBtn=document.getElementById('loginBtn'),loginStatus=document.getElementById('loginStatus'),loginPw=document.getElementById('loginPw');
+const VALID_PASSWORDS=['investig.drybody'],MAX_ATTEMPTS=3;
+let attemptsLeft=sessionStorage.getItem('attemptsLeft'); attemptsLeft=attemptsLeft===null?MAX_ATTEMPTS:parseInt(attemptsLeft,10);
+function setLoginStatus(txt,cls=''){loginStatus.textContent=txt; loginStatus.className='status '+cls;}
+function resetAttempts(){attemptsLeft=MAX_ATTEMPTS; sessionStorage.removeItem('attemptsLeft');}
+function handleLoginSuccess(){resetAttempts(); setLoginStatus('Acesso concedido.','ok'); setTimeout(()=>{overlay.style.display='none'; mostrarBoot();},700);}
+function handleLoginFailure(){sessionStorage.removeItem('attemptsLeft'); setLoginStatus('Acesso negado. Sem tentativas restantes.','err'); setTimeout(()=>{overlay.style.display='none'; mostrarErro();},900);}
+loginBtn.addEventListener('click',()=>{const val=(loginPw.value||'').trim().toLowerCase(); setLoginStatus('Verificando credenciais...'); loginBtn.disabled=true; setTimeout(()=>{loginBtn.disabled=false;if(VALID_PASSWORDS.includes(val)){handleLoginSuccess();}else{attemptsLeft=Math.max(0,attemptsLeft-1);sessionStorage.setItem('attemptsLeft',attemptsLeft);if(attemptsLeft>0){setLoginStatus(`Acesso negado. Tentativas restantes: ${attemptsLeft}`,'err');}else handleLoginFailure();}},1200);});
+// botão de sair removido — não há listener para cancelBtn aqui
+loginPw.addEventListener('keydown',e=>{if(e.key==='Enter') loginBtn.click();});
+(function(){if(attemptsLeft<MAX_ATTEMPTS) setLoginStatus(`Tentativas restantes: ${attemptsLeft}`);})();
+
+// ================= Boot =================
+const bootMensagens=["Iniciando sistema TER-92...","Carregando protocolos de segurança...","localizando Terminal...","Estabelecendo conexão segura...","Sistema pronto."];
+const bootText=document.getElementById('bootText'),bootBar=document.getElementById('bootBar');
+let bootIndex=0;
+function mostrarBoot(){
+  startAmbient();
+  document.getElementById('boot').style.display='flex';
+  bootIndex=0; bootBar.style.width='0%';
+  (function step(){
+    if(bootIndex<bootMensagens.length){
+      bootText.textContent=bootMensagens[bootIndex++]; bootBar.style.width = (bootIndex/bootMensagens.length*100)+'%';
+      setTimeout(step,1200);
+    }else{
+      document.getElementById('boot').classList.add('fadeOut');
+      setTimeout(()=>{document.getElementById('boot').style.display='none'; document.getElementById('conteudo').style.display='flex'; digitarPerguntaInicial();},900);
+    }
+  })();
+}
+
+// ================= Perguntas (ATUALIZADAS) =================
+let ultimaEscolha = null;
+
+const perguntaInicial = "Qual é a sua requisição, Agente Kulkan?";
+const terminalPergunta = document.getElementById('terminalPergunta');
+const mensagemChance = document.getElementById('mensagemChance');
+
+function digitarPerguntaInicial(){
+  const content=document.getElementById('conteudo');
+  content.innerHTML = `<div id="terminalContainer"><div id="terminalPergunta"></div><h1 id="mensagemChance" style="display:none;"></h1><div id="botoes" style="display:none; display:flex; gap:12px; flex-wrap:wrap; justify-content:center;"></div></div>`;
+  const terminal = document.querySelector('#terminalContainer #terminalPergunta');
+  const botoes = document.querySelector('#terminalContainer #botoes');
+  const msgChance = document.getElementById('mensagemChance');
+
+  terminal.textContent='';
+  msgChance.style.display='none';
+  botoes.style.display='none';
+  let idx=0;
+  (function type(){
+    if(idx<perguntaInicial.length){
+      terminal.textContent+=perguntaInicial.charAt(idx++);
+      setTimeout(type,80);
+    } else {
+      terminal.innerHTML+='<span class="cursor"></span>';
+      setTimeout(()=>{
+        msgChance.style.display='block';
+        msgChance.textContent = "";
+        botoes.innerHTML = `
+          <button class="btn" onclick="mostrarPagina('auxilio')">Auxílio</button>
+          <button class="btn" onclick="mostrarPagina('apoio')">Apoio</button>
+        `;
+        botoes.style.display='flex';
+      },250);
+    }
+  })();
+}
+
+function mostrarPagina(acao){
+  if(acao === 'auxilio'){
+    mostrarSegundaPergunta();
+  } else if(acao === 'apoio'){
+    mostrarFinal();
+  } else {
+    mostrarErro();
+  }
+}
+
+function mostrarSegundaPergunta(){
+  const content=document.getElementById('conteudo');
+  content.innerHTML = `<div id="terminalContainer"><div id="terminalPergunta"></div><div id="opcoes" style="display:none;margin-top:18px;gap:12px;flex-wrap:wrap;justify-content:center;"></div></div>`;
+  const terminal = document.querySelector('#terminalContainer #terminalPergunta');
+  const opcoes = document.getElementById('opcoes');
+  const pergunta2 = "Determine o tipo de ameaça.";
+  let j = 0;
+  (function type2(){
+    if(j<pergunta2.length){
+      terminal.textContent+=pergunta2.charAt(j++);
+      setTimeout(type2,80);
+    } else {
+      terminal.innerHTML+='<span class="cursor"></span>';
+      setTimeout(()=>{
+        opcoes.style.display='flex';
+        const choices = ['Sangue','Morte','Energia','Conhecimento'];
+        choices.forEach(texto=>{
+          const b = document.createElement('button');
+          b.className='btn';
+          b.textContent = texto;
+          b.onclick = () => {
+            ultimaEscolha = texto;
+            mostrarTerceiraPergunta();
+          };
+          opcoes.appendChild(b);
+        });
+      },250);
+    }
+  })();
+}
+
+function mostrarTerceiraPergunta(){
+  const content=document.getElementById('conteudo');
+  content.innerHTML = `<div id="terminalContainer"><div id="terminalPergunta"></div><div id="botoes" style="display:none;margin-top:18px;gap:12px;justify-content:center;"></div></div>`;
+  const terminal = document.querySelector('#terminalContainer #terminalPergunta');
+  const botoes = document.querySelector('#terminalContainer #botoes');
+  const pergunta3 = "Deseja validar esta operação?";
+  let k = 0;
+  (function type3(){
+    if(k<pergunta3.length){
+      terminal.textContent+=pergunta3.charAt(k++);
+      setTimeout(type3,80);
+    } else {
+      terminal.innerHTML+='<span class="cursor"></span>';
+      setTimeout(()=>{
+        botoes.style.display='flex';
+        botoes.innerHTML = `
+          <button class="btn" onclick="respostaCerteza('sim')">Sim</button>
+          <button class="btn" onclick="respostaCerteza('nao')">Não</button>
+        `;
+      },250);
+    }
+  })();
+}
+
+function respostaCerteza(resposta){
+  if(resposta === 'nao'){
+    mostrarSegundaPergunta();
+    return;
+  }
+  // resposta === 'sim'
+  if(ultimaEscolha === 'Morte'){
+    mostrarTelaFutura(); // somente Morte passa
+  } else {
+    mostrarTelaFuturaEditable(); // agora abre dossiê editável para Sangue, Energia, Conhecimento
+  }
+}
+
+// ================= FINAL COM IMAGEM E TELA PRETA =================
+function mostrarFinal(){
+  const content=document.getElementById('conteudo');
+  content.innerHTML=`<div id="terminalContainer"><div id="terminal"></div></div>`;
+  const terminal=document.querySelector('#terminalContainer #terminal');
+  const texto="Temos conhecimento da sua localização. Dirija‑se a um local seguro e aguarde a Ordem.";
+  let k=0;
+  (function typeSuccess(){
+    if(k<texto.length){
+      terminal.textContent+=texto.charAt(k++);
+      setTimeout(typeSuccess,70);
+    } else {
+      terminal.innerHTML+='<span class="cursor"></span>';
+      setTimeout(()=>{
+        terminal.remove();
+        const img=document.createElement('img');
+        img.id='logo';
+        img.src='images/logo.png';
+        img.style.opacity='0';
+        img.style.width='600px';
+        img.style.transition='opacity 1.2s ease-in-out, transform 0.3s ease-in-out';
+        const container=document.getElementById('terminalContainer');
+        container.appendChild(img);
+        setTimeout(()=>{ img.style.opacity='1'; },50);
+
+        sinais.volume = 0.2;
+        sinais.loop = true;
+        sinais.play().catch(()=>{});
+
+        const colors = ['rgba(255,0,0,0.7)', 'rgba(0,255,0,0.5)', 'rgba(0,0,255,0.5)', 'rgba(128,0,128,0.6)'];
+        let glitchInterval = setInterval(()=>{
+          const x = Math.random()*50-25;
+          const y = Math.random()*30-15;
+          const rot = Math.random()*20-10;
+          const colorFlash = colors[Math.floor(Math.random()*colors.length)];
+          const blurVal = Math.random()*2;
+          const brightnessVal = 0.8 + Math.random()*0.4;
+          img.style.transform = `translate(${x}px,${y}px) rotate(${rot}deg)`;
+          img.style.filter = `drop-shadow(${x/2}px ${y/2}px 5px ${colorFlash}) blur(${blurVal}px) brightness(${brightnessVal})`;
+          img.style.opacity = Math.random() > 0.5 ? 1 : 0.85;
+        }, 70);
+
+        setTimeout(()=>{
+          clearInterval(glitchInterval);
+          img.style.transform='none';
+          img.style.filter='none';
+          img.style.opacity = '1';
+
+          // Pausa todos os áudios
+          try { if(!ambient.paused) ambient.pause(); } catch(e){}
+          try { if(!beep.paused) beep.pause(); } catch(e){}
+          try { if(!sinais.paused) sinais.pause(); } catch(e){}
+          try { if(!alertSound.paused) alertSound.pause(); } catch(e){}
+          try { if(!staticNoise.paused) staticNoise.pause(); } catch(e){}
+
+          document.body.style.transition = 'background 1s ease';
+          document.body.style.background = '#000';
+          container.style.display = 'none';
+          canvas.style.display = 'none';
+        },10000);
+      },600);
+    }
+  })();
+}
+
+// ================= ERRO EXTREMO + DESMONTAGEM DE TEXTO =================
+function mostrarErro(){
+  playAlert();
+  isErrorScreen = true;
+
+  const bootBarContainer = document.getElementById('bootBarContainer');
+  if(bootBarContainer) bootBarContainer.style.display = 'none';
+
+  const content = document.getElementById('conteudo');
+  if(content.style.display==='none') content.style.display='flex';
+  content.innerHTML = `
+    <div id="terminalContainer">
+      <div id="terminal">REINICIANDO O SISTEMA...</div>
+      <span class="cursor"></span>
+    </div>
+  `;
+
+  const terminal = document.getElementById('terminal');
+
+  // Glitch visual do texto (movimento + sombra)
+  let glitchInterval = setInterval(()=>{
+    const x = Math.random()*30 - 15;
+    const y = Math.random()*18 - 9;
+    const color = Math.random()>0.5 ? 'rgba(255,0,0,0.95)' : 'rgba(0,255,0,0.85)';
+    terminal.style.transform = `translate(${x}px,${y}px) rotate(${Math.random()*4-2}deg)`;
+    terminal.style.textShadow = `${x}px ${y}px ${6+Math.random()*8}px ${color}, ${-x}px ${-y}px ${6+Math.random()*8}px ${color}`;
+    terminal.style.opacity = Math.random() > 0.4 ? 1 : 0.6;
+  }, 45);
+
+  // Intensifica as cores do canvas, cria manchas e faixas horizontais de distorção
+  let corruptionStrength = 0;
+  const corruptionInterval = setInterval(()=>{
+    const glitchColor = Math.random()>0.5 ? 'rgba(255,0,0,0.12)' : 'rgba(0,255,0,0.08)';
+    ctx.fillStyle = glitchColor;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    const dx = Math.random()*20 - 10;
+    const dy = Math.random()*12 - 6;
+    ctx.globalAlpha = 0.25 + Math.random()*0.5;
+    ctx.drawImage(canvas, dx, dy);
+    ctx.globalAlpha = 1;
+
+    for(let i=0; i<6; i++){
+      const y = Math.random() * canvas.height;
+      const h = 2 + Math.random() * 12;
+      ctx.fillStyle = `rgba(${Math.random()>0.5?255:0},${Math.random()>0.5?255:0},${Math.random()>0.5?255:0},${0.06 + Math.random()*0.24})`;
+      ctx.fillRect(Math.random()*canvas.width/2 - 50, y, canvas.width + 100, h);
+    }
+
+    const tX = Math.random()*10 - 5;
+    const tY = Math.random()*10 - 5;
+    const rot = (Math.random()*1.2 - 0.6);
+    corruptionStrength = Math.min(2.0, corruptionStrength + 0.02);
+    document.body.style.transform = `translate(${tX}px, ${tY}px) rotate(${rot}deg)`;
+    document.body.style.filter = `contrast(${1 + corruptionStrength}) saturate(${1 + corruptionStrength * 0.5}) blur(${Math.random()*1.8}px)`;
+  }, 70);
+
+  const noiseOverlay = document.createElement('div');
+  noiseOverlay.style.position = 'fixed';
+  noiseOverlay.style.inset = '0';
+  noiseOverlay.style.pointerEvents = 'none';
+  noiseOverlay.style.background = 'repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0, rgba(255,255,255,0.03) 1px, transparent 2px, transparent 3px)';
+  noiseOverlay.style.zIndex = '9999';
+  noiseOverlay.style.opacity = '0.12';
+  noiseOverlay.style.mixBlendMode = 'overlay';
+  noiseOverlay.style.animation = 'staticNoise 0.06s steps(2) infinite';
+  document.body.appendChild(noiseOverlay);
+
+  const style = document.createElement('style');
+  style.textContent = `
+    @keyframes staticNoise {
+      0% {opacity:0.08; transform:translate(0,0);}
+      25% {opacity:0.22; transform:translate(1px,-1px);}
+      50% {opacity:0.12; transform:translate(-1px,1px);}
+      75% {opacity:0.28; transform:translate(2px,0);}
+      100% {opacity:0.08; transform:translate(0,0);}
+    }
+  `;
+  document.head.appendChild(style);
+
+  try{
+    staticNoise.loop = true;
+    staticNoise.volume = 0;
+    staticNoise.play().catch(()=>{});
+    let vol = 0;
+    const volInterval = setInterval(()=>{
+      vol = Math.min(0.7, vol + 0.04);
+      staticNoise.volume = vol;
+      if(vol >= 0.7) clearInterval(volInterval);
+    }, 120);
+  }catch(e){}
+
+  setTimeout(()=>{
+    clearInterval(glitchInterval);
+
+    const finalText = "ERRO FATAL: FALHA LOCAL.";
+    const terminalEl = terminal;
+    terminalEl.textContent = '';
+    terminalEl.style.transform = 'none';
+    terminalEl.style.opacity = '1';
+    terminalEl.style.textShadow = '0 0 24px rgba(255,0,0,0.95)';
+
+    const letters = [];
+    finalText.split('').forEach((ch,i)=>{
+      const span = document.createElement('span');
+      span.className = 'error-letter';
+      span.textContent = ch === ' ' ? '\u00A0' : ch;
+      span.style.position = 'relative';
+      span.style.left = '0px';
+      span.style.top = '0px';
+      span.style.transform = 'rotate(0deg) scale(1)';
+      terminalEl.appendChild(span);
+      letters.push(span);
+    });
+
+    document.getElementById('erroScreen').style.display = 'flex';
+    document.getElementById('conteudo').style.display = 'none';
+
+    setTimeout(()=>{
+
+      letters.forEach((span, idx)=>{
+        const delay = idx * 40 + Math.random()*400;
+        setTimeout(()=>{
+          const rect = span.getBoundingClientRect();
+          const startX = rect.left + rect.width/2;
+          const startY = rect.top + rect.height/2;
+
+          const floating = document.createElement('div');
+          floating.style.position = 'fixed';
+          floating.style.left = (startX - rect.width/2) + 'px';
+          floating.style.top = (startY - rect.height/2) + 'px';
+          floating.style.width = rect.width + 'px';
+          floating.style.height = rect.height + 'px';
+          floating.style.pointerEvents = 'none';
+          floating.style.zIndex = 10000;
+          floating.appendChild(span);
+          document.body.appendChild(floating);
+
+          const targetX = Math.random()*window.innerWidth;
+          const targetY = Math.random()*window.innerHeight;
+          const rot = Math.random()*1080 - 540;
+          const scale = 0.4 + Math.random()*2.2;
+          const flip = Math.random() > 0.85;
+
+          floating.style.transition = `transform ${1.2 + Math.random()*1.6}s cubic-bezier(.2,.7,.2,1), opacity ${1.2 + Math.random()*1.6}s ease`;
+          const dx = targetX - startX;
+          const dy = targetY - startY;
+          const flipScale = flip ? -1 : 1;
+          setTimeout(()=> {
+            floating.style.transform = `translate(${dx}px, ${dy}px) rotate(${rot}deg) scale(${scale * flipScale})`;
+            floating.style.opacity = (0.2 + Math.random()*0.9);
+          }, 30);
+
+          setTimeout(()=>{
+            const jitter = setInterval(()=>{
+              const jx = (Math.random()-0.5)*6;
+              const jy = (Math.random()-0.5)*6;
+              floating.style.transform += ` translate(${jx}px, ${jy}px)`;
+            }, 220);
+            setTimeout(()=> clearInterval(jitter), 3000 + Math.random()*2000);
+          }, 1400);
+
+        }, delay);
+      });
+
+    }, 600);
+
+    setTimeout(()=>{
+      noiseOverlay.classList.add('noise-fade');
+      try{
+        let v = staticNoise.volume;
+        const fade = setInterval(()=>{ v = Math.max(0, v - 0.07); staticNoise.volume = v; if(v <= 0){ staticNoise.pause(); clearInterval(fade);} }, 80);
+      }catch(e){}
+      setTimeout(()=>{ location.reload(); }, 600);
+    }, 7000);
+
+  }, 5000);
+}
+
+// ================= Tela futura (Dossiê) =================
+function mostrarTelaFutura(){
+  // efeitos visuais e som ao abrir o dossiê
+  playFutureEffect();
+
+  const content=document.getElementById('conteudo');
+  content.innerHTML = `
+    <div id="terminalContainer">
+      <div class="dossie pulse" id="dossieCard" role="region" aria-label="Dossiê de campo">
+        <div class="dossie-left">
+          <div class="tag protocoloFonte">CODIGO: CRIATURA DE MORTE</div>
+          <h3 class="heading glitch" data-text="Dossiê: Criatura de Morte">Dossiê: Criatura de Morte</h3>
+          <div class="sub">Classificação: <span class="confirm">Indisponível / Sob investigação</span></div>
+          <div class="card">
+            <strong>Aparência:</strong>
+            <div style="margin-top:6px;">
+              Formas predominantemente <em>pretas</em>, revestidas por lodo negro. Estruturas esqueléticas expostas; anatomia anacrônica e distorcida. 
+            </div>
+          </div>
+          <div class="card">
+            <strong>Comportamento:</strong>
+            <div style="margin-top:6px;">
+              Predominantemente predadora; aproximação quase silenciosa seguida de ataques físicos com garras ou destruição temporal através do lodo. Padrões anacrônicos — aparenta se mover diferente do tempo.
+            </div>
+          </div>
+          <div class="card">
+            <strong>Classificação de ameaça:</strong>
+            <div style="margin-top:6px;">Indisponível — protocolo padrão: tratar como <strong>ALTA</strong> até investigação.</div>
+          </div>
+        </div>
+        <div class="dossie-right">
+          <div class="card">
+            <strong>Fraquezas conhecidas (observadas):</strong>
+            <ul style="margin:8px 0 0 18px;">
+              <li>Exposição contínua a fogo e correntes elétricas — Danifica a criatura.</li>
+              <li>Choques e fontes de calor — Deixam a criatura irritada.</li>
+              <li>Rituais de energia  — Aparentam imobilizar temporariamente.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <strong>Procedimentos de Engajamento:</strong>
+            <ol style="margin:8px 0 0 18px;">
+              <li>Isolar área e evacuar civis imediatamente.</li>
+              <li>Usar armamento não-convencional com munição elétrica ou dispositivos encendiários portáteis.</li>
+              <li>Evitar confrontos diretos; priorizar contenção e ataque remoto.</li>
+              <li>Equipe mínima recomendada: 3 (Combatente, Especialista, Ocultista).</li>
+            </ol>
+          </div>
+
+          <div class="card" id="postActionCard">
+            <strong>Relatório pós-eliminação:</strong>
+            <div style="margin-top:6px;">
+              Ao confirmar neutralização, <strong>REPORTAR IMEDIATAMENTE</strong> para a Ordem (envio de amostra e logs de lodo). Preparar transporte seguro e não exponha equipe a contato direto com o lodo.
+            </div>
+          </div>
+
+          <div class="action-row">
+            <button class="btn" onclick="simularRelatorio()">Relatar</button>
+          </div>
+
+          <div id="relatorioStatus" style="margin-top:10px;font-size:0.9rem;opacity:0.9;text-align:center;"></div>
+        </div>
+      </div>
+    </div>
+  `;
+  // pequena ênfase extra: remove pulse depois de curto período
+  setTimeout(()=>{ const el = document.getElementById('dossieCard'); if(el) el.classList.remove('pulse'); },1200);
+}
+
+function mostrarTelaFuturaEditable() {
+  // Versão editável do dossiê (mesmo conteúdo visual do dossiê original, com controle para alterar a fonte)
+  playFutureEffect();
+
+  const content = document.getElementById('conteudo');
+  content.innerHTML = `
+    <div id="terminalContainer">
+      <div class="dossie pulse protocoloFonte" id="dossieCard" role="region" aria-label="Dossiê de campo">
+        <div class="dossie-left">
+          <div class="tag protocoloFonte">CODIGO: CRIATURA</div>
+          <h3 class="heading glitch" data-text="Dossiê: Criatura">Dossiê: Criatura</h3>
+          <div class="sub">Classificação: <span class="confirm">Indisponível / Sob investigação</span></div>
+          <div class="card">
+            <strong>Aparência:</strong>
+            <div style="margin-top:6px;">
+              Formas predominantemente <em>pretas</em>, revestidas por lodo negro. Estruturas esqueléticas expostas; anatomia anacrônica e distorcida. 
+            </div>
+          </div>
+          <div class="card">
+            <strong>Comportamento:</strong>
+            <div style="margin-top:6px;">
+              Predominantemente predadora; aproximação silenciosa seguida de ataques físicos com garras ou destruição temporal através do lodo. Padrões erráticos — às vezes imita movimentos humanos para atrair vítima.
+            </div>
+          </div>
+          <div class="card">
+            <strong>Classificação de ameaça:</strong>
+            <div style="margin-top:6px;">Indisponível — protocolo padrão: tratar como <strong>ALTA</strong> até investigação.</div>
+          </div>
+        </div>
+
+        <div class="dossie-right">
+          <div class="card">
+            <strong>Fraquezas conhecidas (observadas):</strong>
+            <ul style="margin:8px 0 0 18px;">
+              <li>Exposição concentrada a fogo e correntes elétricas — Danifica a criatura.</li>
+              <li>Choques e fontes de calor extremo — desestabiliza padrão errático.</li>
+              <li>Rituais de energia — aparentam imobilizar temporariamente.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <strong>Procedimentos de Engajamento:</strong>
+            <ol style="margin:8px 0 0 18px;">
+              <li>Isolar área e evacuar civis imediatamente.</li>
+              <li>Usar armamento não-convencional com munição elétrica ou dispositivos encendiários portáteis.</li>
+              <li>Evitar confrontos diretos; priorizar contenção e ataque remoto.</li>
+              <li>Equipe mínima recomendada: 3 (Combatente, Especialista, Ocultista).</li>
+            </ol>
+          </div>
+
+          <div class="card" id="postActionCard">
+            <strong>Relatório pós-eliminação:</strong>
+            <div style="margin-top:6px;">
+              Ao confirmar neutralizacao, <strong>REPORTAR IMEDIATAMENTE</strong> para a Ordem (envio de amostra e logs de lodo). Preparar transporte seguro e não exponha equipe a contato direto com o lodo.
+            </div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  `;
+
+  // Remove pulse depois de curto período
+  setTimeout(()=>{ const el = document.getElementById('dossieCard'); if(el) el.classList.remove('pulse'); },1200);
+
+  // Substitui o reset automático por chamar a tela de erro
+  setTimeout(() => {
+    mostrarErro(); // chama a função de erro extremo após 5 segundos
+  }, 5000);
+
+  // remove pulse depois de curto período
+  setTimeout(()=>{ const el = document.getElementById('dossieCard'); if(el) el.classList.remove('pulse'); },1200);
+
+  // Lógica do controle de fonte
+  setTimeout(()=>{
+    const applyBtn = document.getElementById('applyFontBtn');
+    const resetBtn = document.getElementById('resetFontBtn');
+    const input = document.getElementById('dossieFontInput');
+    const card = document.getElementById('dossieCard');
+    const originalFont = window.getComputedStyle(card).fontFamily || '';
+
+    if(applyBtn && input && card){
+      applyBtn.addEventListener('click', ()=>{
+        const val = (input.value || '').trim();
+        if(val){
+          // aplica diretamente como CSS font-family
+          card.style.fontFamily = val;
+        }
+      });
+    }
+    if(resetBtn && card){
+      resetBtn.addEventListener('click', ()=>{
+        card.style.fontFamily = originalFont;
+        if(input) input.value = '';
+      });
+    }
+  }, 120);
+}
+
+function playFutureEffect(){
+  // som curto e pulso visual (amarelo/accent)
+  try{
+    // usar beep como confirmação rápida
+    beep.currentTime = 0;
+    beep.volume = 0.9;
+    beep.play().catch(()=>{});
+  }catch(e){}
+
+  // flash sutil de cor na canvas e leve zoom
+  const originalBg = document.body.style.background;
+  document.body.style.transition = 'filter .45s ease, transform .18s ease';
+  document.body.style.filter = 'brightness(1.08) saturate(1.1)';
+  document.body.style.transform = 'scale(1.01)';
+  setTimeout(()=>{ document.body.style.filter=''; document.body.style.transform=''; },420);
+
+  // desenha um pulso no canvas (amarelo) por poucos frames
+  let frames = 0;
+  const pulseInterval = setInterval(()=>{
+    frames++;
+    ctx.fillStyle = `rgba(255,184,77,${0.22 - frames*0.06})`;
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    if(frames>3) clearInterval(pulseInterval);
+  }, 80);
+}
+
+// ================= Nova simulação de envio (com pergunta final) =================
+function simularRelatorio(){
+  const status = document.getElementById('relatorioStatus');
+  if(!status) return;
+  status.textContent = 'Preparando pacote de evidências...';
+  status.style.opacity = 1;
+
+  setTimeout(()=>{ status.textContent = 'Anexando logs de criatura e amostras...'; },900);
+  setTimeout(()=>{ status.textContent = 'Transmitindo para servidor seguro da Ordem...'; },1900);
+
+  setTimeout(()=>{
+    status.innerHTML = '<span class="confirm">Relatório enviado. A Ordem confirmou recebimento.</span>';
+    try{ Sound.currentTime = 0; Sound.volume = 0.25; Sound.play().catch(()=>{}); }catch(e){}
+
+    // pequeno delay para sensação de processamento, depois mostra pergunta final
+    setTimeout(()=>{ mostrarPerguntaFinal(); }, 2000);
+  },3200);
+}
+
+// ================= Mostrar pergunta final (nova tela) =================
+function mostrarPerguntaFinal(){
+  // remove qualquer tela de pergunta final anterior
+  const existing = document.getElementById('telaPerguntaFinal');
+  if(existing) existing.remove();
+
+  // cria overlay principal
+  const tela = document.createElement('div');
+  tela.id = 'telaPerguntaFinal';
+  Object.assign(tela.style, {
+    position: 'fixed',
+    inset: '0',
+    background: 'rgba(0,0,0,0.95)',
+    color: 'var(--green)',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: '18px',
+    fontFamily: 'Courier New, monospace',
+    zIndex: '100001',
+    opacity: '0',
+    transition: 'opacity 400ms ease'
+  });
+
+  // pergunta
+  const pergunta = document.createElement('div');
+  pergunta.textContent = 'O relatório foi aceito. Necessita de intervenção adicional?';
+  pergunta.style.fontSize = '1.25rem';
+  pergunta.style.textShadow = '0 0 10px var(--green)';
+  pergunta.className = 
+  tela.appendChild(pergunta);
+
+  // botões
+  const botoes = document.createElement('div');
+  botoes.style.display = 'flex';
+  botoes.style.gap = '18px';
+
+  const btnApoio = document.createElement('button');
+  btnApoio.className = 'tela-final-btn apoio';
+  btnApoio.textContent = 'Sim';
+  btnApoio.onclick = () => {
+    // small audio cue and close overlay, then mostrarFinal()
+    try{ beep.currentTime = 0; beep.volume = 0.9; beep.play().catch(()=>{}); }catch(e){}
+    tela.style.opacity = '0';
+    setTimeout(()=>{ tela.remove(); mostrarFinal(); }, 420);
+  };
+
+  const btnNao = document.createElement('button');
+  btnNao.className = 'tela-final-btn nao';
+  btnNao.textContent = 'Não';
+  btnNao.onclick = () => {
+  // Fade out da tela final para mensagem de encerramento
+  try{ alertSound.currentTime = 0; alertSound.volume = 0.3; alertSound.play().catch(()=>{}); }catch(e){}
+
+  // Remove botões e mostra mensagem
+  pergunta.textContent = "Encerrando sistema...";
+  botoes.style.display = "none";
+
+  // Pequeno delay antes da tela preta
+  setTimeout(()=>{
+    const blackout = document.createElement('div');
+    Object.assign(blackout.style, {
+      position: 'fixed',
+      inset: '0',
+      background: '#000',
+      opacity: '0',
+      zIndex: '100002',
+      transition: 'opacity 900ms ease'
+    });
+    document.body.appendChild(blackout);
+    requestAnimationFrame(()=>{ blackout.style.opacity = '1'; });
+
+    // Pausa todos os áudios
+    try{ [ambient, beep, sinais, alertSound, staticNoise].forEach(a => { if(a && !a.paused) try{ a.pause(); }catch(e){} }); }catch(e){}
+
+    setTimeout(()=>{
+      // Limpa DOM mantendo tela preta
+      document.body.innerHTML = '';
+      document.body.style.background = '#000';
+      document.body.appendChild(blackout);
+    }, 1100);
+  }, 900); // tempo de exibição da mensagem antes do blackout
+};
+
+  botoes.appendChild(btnApoio);
+  botoes.appendChild(btnNao);
+  tela.appendChild(botoes);
+
+  document.body.appendChild(tela);
+  // force paint then fade in
+  requestAnimationFrame(()=>{ tela.style.opacity = '1'; });
+}
+
+// ================= voltarInicio =================
+function voltarInicio(){
+  ultimaEscolha = null;
+  const content=document.getElementById('conteudo');
+  content.style.transition = 'opacity .25s ease';
+  content.style.opacity = '0';
+  setTimeout(()=>{ content.style.opacity = '1'; digitarPerguntaInicial(); },260);
+}
+
+// ================= FIM =================
+
+// (para testes locais) — remova ou comente antes de usar em produção
+// setTimeout(mostrarErro, 2000);
+
+</script>
+</body>
+</html>
